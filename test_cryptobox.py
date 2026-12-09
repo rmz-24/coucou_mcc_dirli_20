@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 
 from cryptobox import (
@@ -7,6 +8,9 @@ from cryptobox import (
     normaliser, preparer,
     vigenere_chiffrer, vigenere_dechiffrer, vigenere_casser,
     vigenere_longueur_probable, indice_coincidence,
+    e_valide, trouver_d, generer_cles, puissance_mod, rsa_chiffrer, rsa_dechiffrer,
+    rsa_chiffrer_mot, rsa_dechiffrer_mot, factoriser, rsa_casser,
+    sha256_texte, sha256_fichier, comparer_fichiers, retrouver_mot_de_passe,
 )
 
 CLE_SUB = "QWERTYUIOPASDFGHJKLZXCVBNM"
@@ -122,6 +126,91 @@ class TestCasseur(unittest.TestCase):
     def test_indice_coincidence(self):
         self.assertGreater(indice_coincidence(normaliser(TEXTE_FR)), 0.065)
         self.assertLess(indice_coincidence("ABCDEFGHIJKLMNOPQRSTUVWXYZ" * 4), 0.04)
+
+
+class TestRSA(unittest.TestCase):
+    def test_cles_5_11_3(self):
+        self.assertEqual(generer_cles(5, 11, 3), (55, 40, 27))
+
+    def test_chiffrer_dechiffrer_9(self):
+        self.assertEqual(rsa_chiffrer(9, 3, 55), 14)
+        self.assertEqual(rsa_dechiffrer(14, 27, 55), 9)
+
+    def test_chiffrer_bsd(self):
+        self.assertEqual(rsa_chiffrer_mot("BSD", 3, 55), [1, 2, 27])
+        self.assertEqual(rsa_dechiffrer_mot([1, 2, 27], 27, 55), "BSD")
+
+    def test_cles_61_53_17(self):
+        n, _, d = generer_cles(61, 53, 17)
+        self.assertEqual((n, d), (3233, 2753))
+        self.assertEqual(rsa_chiffrer(65, 17, 3233), 2790)
+        self.assertEqual(rsa_dechiffrer(2790, 2753, 3233), 65)
+
+    def test_puissance_mod(self):
+        self.assertEqual(puissance_mod(7, 0, 13), 1)
+        self.assertEqual(puissance_mod(2, 10, 1000), 24)
+
+    def test_e_invalide(self):
+        self.assertFalse(e_valide(4, 40))   # 2 divise 4 et 40
+        self.assertTrue(e_valide(3, 40))
+        with self.assertRaises(ValueError):
+            trouver_d(5, 40)
+
+    def test_n_trop_petit(self):
+        with self.assertRaises(ValueError):
+            generer_cles(2, 5, 3)
+
+    def test_aller_retour_alphabet(self):
+        n, _, d = generer_cles(61, 53, 17)
+        self.assertEqual(rsa_dechiffrer_mot(rsa_chiffrer_mot(ALPHABET_TEST, 17, n), d, n), ALPHABET_TEST)
+
+    def test_factoriser(self):
+        self.assertEqual(factoriser(55), (5, 11))
+        self.assertEqual(factoriser(3233), (53, 61))
+        self.assertEqual(rsa_casser(3233, 17), (53, 61, 3120, 2753))
+
+
+class TestSHA256(unittest.TestCase):
+    def test_exemples(self):
+        self.assertEqual(sha256_texte("abc"),
+                         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        self.assertEqual(sha256_texte(""),
+                         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        self.assertEqual(sha256_texte("BSD"),
+                         "49d9777da612e1f4e9269fa9f93ea324a66f9dcc7722ad812de124ef3f266d93")
+
+    def test_fichiers(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            f1, f2, f3 = (os.path.join(dossier, nom) for nom in ("a.txt", "b.txt", "c.txt"))
+            for chemin, contenu in ((f1, b"abc"), (f2, b"abc"), (f3, b"abd")):
+                with open(chemin, "wb") as f:
+                    f.write(contenu)
+            self.assertEqual(sha256_fichier(f1), sha256_texte("abc"))
+            self.assertTrue(comparer_fichiers(f1, f2))
+            self.assertFalse(comparer_fichiers(f1, f3))
+
+    def test_mot_de_passe(self):
+        self.assertEqual(retrouver_mot_de_passe(sha256_texte("CODE")), "CODE")
+        self.assertIsNone(retrouver_mot_de_passe("0" * 64, longueur=2))
+
+
+class TestChallengeTP3(unittest.TestCase):
+    def test_flag_rsa(self):
+        chiffre = [793, 4328, 2306, 3760, 2907, 824, 4477, 3050]
+        self.assertEqual(rsa_dechiffrer_mot(chiffre, 2487, 5371), "DESTQZCK")
+
+    def test_flag_casse_rsa(self):
+        p, q, _, d = rsa_casser(12877, 17)
+        self.assertEqual((p, q, d), (79, 163, 7433))
+        chiffre = [9208, 5233, 8084, 1542, 8292, 4470, 4122, 8292]
+        self.assertEqual(rsa_dechiffrer_mot(chiffre, d, 12877), "TNQMFKPF")
+
+    def test_bonus_mot_de_passe(self):
+        empreinte = "57f9a6963541aded2dd0302e293cc9b24c6943ee2bca1800b8496049ab4d4933"
+        self.assertEqual(retrouver_mot_de_passe(empreinte), "PMIX")
+
+
+ALPHABET_TEST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 if __name__ == "__main__":

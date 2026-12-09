@@ -1,10 +1,16 @@
-"""CryptoBox - brique 1 : César, substitution, transposition par colonnes.
+"""CryptoBox - outils de chiffrement.
 
-Toutes les fonctions travaillent sur des lettres majuscules A-Z uniquement.
-Aucune bibliothèque de cryptographie n'est utilisée.
+TP 1 : César, substitution, transposition par colonnes.
+TP 2 : Vigenère et casseur de Vigenère.
+TP 3 : RSA jouet (codé à la main, sans pow) et empreintes SHA-256 (hashlib).
+
+Les chiffrements classiques travaillent sur des lettres majuscules A-Z.
+Aucune bibliothèque de cryptographie n'est utilisée, sauf hashlib pour SHA-256.
 """
 
 import argparse
+import hashlib
+import itertools
 import sys
 import unicodedata
 
@@ -229,6 +235,125 @@ def vigenere_longueur_probable(chiffre, l_min=2, l_max=10):
 
 
 # ---------------------------------------------------------------------------
+# RSA jouet (TP 3, partie A) : tout est codé à la main
+# ---------------------------------------------------------------------------
+
+def e_valide(e, phi):
+    """Vrai si aucun nombre de 2 à e ne divise à la fois e et phi."""
+    if e < 2:
+        return False
+    for k in range(2, e + 1):
+        if e % k == 0 and phi % k == 0:
+            return False
+    return True
+
+
+def trouver_d(e, phi):
+    """Essaie d = 1, 2, 3... jusqu'à ce que (e × d) mod phi = 1."""
+    if not e_valide(e, phi):
+        raise ValueError(f"e = {e} n'est pas valide : e et φ = {phi} ont un diviseur commun.")
+    d = 1
+    while (e * d) % phi != 1:
+        d += 1
+    return d
+
+
+def generer_cles(p, q, e):
+    """Fabrique les clés à partir de p, q et e : retourne (n, phi, d)."""
+    n = p * q
+    phi = (p - 1) * (q - 1)
+    if n <= 25:
+        raise ValueError(f"n = {n} : il faut n > 25 pour chiffrer les lettres A = 0 … Z = 25.")
+    d = trouver_d(e, phi)
+    return n, phi, d
+
+
+def puissance_mod(m, e, n):
+    """r = 1, puis répéter e fois : r = (r × m) mod n."""
+    r = 1
+    for _ in range(e):
+        r = (r * m) % n
+    return r
+
+
+def rsa_chiffrer(m, e, n):
+    return puissance_mod(m, e, n)
+
+
+def rsa_dechiffrer(c, d, n):
+    return puissance_mod(c, d, n)
+
+
+def rsa_chiffrer_mot(mot, e, n):
+    """Chaque lettre (A = 0 … Z = 25) est chiffrée seule : un nombre par lettre."""
+    if n <= 25:
+        raise ValueError("Il faut n > 25.")
+    return [rsa_chiffrer(ALPHABET.index(c), e, n) for c in normaliser(mot)]
+
+
+def rsa_dechiffrer_mot(nombres, d, n):
+    """Déchiffre une suite de nombres (un par lettre) et retourne le mot."""
+    mot = ""
+    for c in nombres:
+        m = rsa_dechiffrer(c, d, n)
+        if m > 25:
+            raise ValueError(f"{c} se déchiffre en {m}, qui n'est pas une lettre (0-25) : mauvaise clé ?")
+        mot += ALPHABET[m]
+    return mot
+
+
+def factoriser(n):
+    """Trouve p et q en essayant les diviseurs de n : 2, 3, 4…"""
+    k = 2
+    while k * k <= n:
+        if n % k == 0:
+            return k, n // k
+        k += 1
+    raise ValueError(f"n = {n} n'a pas de diviseur : impossible de le factoriser.")
+
+
+def rsa_casser(n, e):
+    """À partir de la clé publique (n, e) seule : retourne (p, q, phi, d)."""
+    p, q = factoriser(n)
+    phi = (p - 1) * (q - 1)
+    d = trouver_d(e, phi)
+    return p, q, phi, d
+
+
+# ---------------------------------------------------------------------------
+# Empreintes SHA-256 (TP 3, partie B) : bibliothèque standard hashlib
+# ---------------------------------------------------------------------------
+
+def sha256_texte(texte):
+    """Empreinte SHA-256 (hexadécimal) d'un texte encodé en UTF-8."""
+    return hashlib.sha256(texte.encode("utf-8")).hexdigest()
+
+
+def sha256_fichier(chemin, taille_bloc=65536):
+    """Empreinte SHA-256 d'un fichier, lu en binaire par blocs (fonctionne pour les gros fichiers)."""
+    h = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(taille_bloc), b""):
+            h.update(bloc)
+    return h.hexdigest()
+
+
+def comparer_fichiers(chemin1, chemin2):
+    """Vrai si les deux fichiers ont la même empreinte (identiques), faux s'ils diffèrent."""
+    return sha256_fichier(chemin1) == sha256_fichier(chemin2)
+
+
+def retrouver_mot_de_passe(empreinte, longueur=4):
+    """Essaie AAAA, AAAB… jusqu'à ZZZZ et retourne le mot qui a la même empreinte (ou None)."""
+    empreinte = empreinte.strip().lower()
+    for lettres in itertools.product(ALPHABET, repeat=longueur):
+        mot = "".join(lettres)
+        if sha256_texte(mot) == empreinte:
+            return mot
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Interface en ligne de commande
 # ---------------------------------------------------------------------------
 
@@ -268,6 +393,22 @@ def construire_parser():
     v.add_argument("-l", "--longueur", type=int,
                    help="longueur de la clé (casser) ; absente = essai de L = 2 à 10")
     v.add_argument("-q", "--quiet", action="store_true", help="casser : n'afficher que la clé")
+
+    r = sous.add_parser("rsa", help="RSA jouet (une lettre = un nombre)")
+    r.add_argument("mode", choices=["cles", "chiffrer", "dechiffrer", "casser"])
+    r.add_argument("donnees", nargs="?",
+                   help="chiffrer : un nombre ou un mot ; dechiffrer / casser : nombres séparés par des espaces")
+    r.add_argument("-p", type=int, help="premier nombre premier")
+    r.add_argument("-q", type=int, help="second nombre premier")
+    r.add_argument("-e", type=int, help="exposant public")
+    r.add_argument("-d", type=int, help="exposant privé")
+    r.add_argument("-n", type=int, help="module n = p × q")
+
+    h = sous.add_parser("sha256", help="Empreintes SHA-256")
+    h.add_argument("mode", choices=["texte", "fichier", "comparer", "motdepasse"])
+    h.add_argument("valeurs", nargs="*",
+                   help="texte : le texte ; fichier : un chemin ; comparer : deux chemins ; "
+                        "motdepasse : l'empreinte à retrouver")
 
     return p
 
@@ -309,6 +450,93 @@ def commande_vigenere(args):
     return 0
 
 
+def lire_nombres(donnees):
+    if not donnees:
+        raise ValueError("Donnez les nombres chiffrés, par exemple \"1 2 27\".")
+    try:
+        return [int(x) for x in donnees.replace(",", " ").split()]
+    except ValueError:
+        raise ValueError("Le message chiffré doit être une suite de nombres séparés par des espaces.")
+
+
+def afficher_mot(nombres, d, n):
+    clairs = [rsa_dechiffrer(c, d, n) for c in nombres]
+    print("Nombres : " + " ".join(str(m) for m in clairs))
+    if all(m <= 25 for m in clairs):
+        print("Mot     : " + "".join(ALPHABET[m] for m in clairs))
+
+
+def commande_rsa(args):
+    if args.mode == "casser":
+        if args.n is None or args.e is None:
+            raise ValueError("casser demande la clé publique -n et -e.")
+        p, q, phi, d = rsa_casser(args.n, args.e)
+        print(f"p = {p}, q = {q}  (n = {p} × {q} = {args.n})")
+        print(f"φ = ({p} - 1) × ({q} - 1) = {phi}")
+        print(f"d = {d}  (vérification : {args.e} × {d} mod {phi} = {(args.e * d) % phi})")
+        if args.donnees:
+            afficher_mot(lire_nombres(args.donnees), d, args.n)
+        return 0
+
+    # Clés : soit p, q, e (on calcule n, φ et d), soit n et e / d donnés directement.
+    n, d = args.n, args.d
+    if args.p is not None or args.q is not None:
+        if None in (args.p, args.q, args.e):
+            raise ValueError("Donnez -p, -q et -e ensemble.")
+        n, phi, d = generer_cles(args.p, args.q, args.e)
+        print(f"n = {args.p} × {args.q} = {n}")
+        print(f"φ = ({args.p} - 1) × ({args.q} - 1) = {phi}")
+        print(f"e = {args.e} (valide)")
+        print(f"d = {d}  ({args.e} × {d} mod {phi} = 1)")
+        print(f"Clé publique (n, e) = ({n}, {args.e}), clé privée (n, d) = ({n}, {d})")
+    elif args.mode == "cles":
+        raise ValueError("cles demande -p, -q et -e.")
+
+    if args.mode == "chiffrer":
+        if n is None or args.e is None:
+            raise ValueError("chiffrer demande la clé publique : -n et -e (ou -p, -q, -e).")
+        texte = (args.donnees or "").strip()
+        if not texte:
+            raise ValueError("Donnez un nombre ou un mot à chiffrer.")
+        if texte.replace(" ", "").isdigit():
+            nombres = [rsa_chiffrer(int(x), args.e, n) for x in texte.split()]
+        else:
+            nombres = rsa_chiffrer_mot(texte, args.e, n)
+        print("Chiffré : " + " ".join(str(c) for c in nombres))
+    elif args.mode == "dechiffrer":
+        if n is None or d is None:
+            raise ValueError("dechiffrer demande la clé privée : -n et -d (ou -p, -q, -e).")
+        afficher_mot(lire_nombres(args.donnees), d, n)
+    return 0
+
+
+def commande_sha256(args):
+    v = args.valeurs
+    if args.mode == "texte":
+        # Sans argument (ou avec ""), on calcule l'empreinte du texte vide.
+        print(sha256_texte(" ".join(v)))
+    elif args.mode == "fichier":
+        if len(v) != 1:
+            raise ValueError("Donnez un chemin de fichier.")
+        print(f"{sha256_fichier(v[0])}  {v[0]}")
+    elif args.mode == "comparer":
+        if len(v) != 2:
+            raise ValueError("Donnez deux chemins de fichiers.")
+        h1, h2 = sha256_fichier(v[0]), sha256_fichier(v[1])
+        print(f"{h1}  {v[0]}")
+        print(f"{h2}  {v[1]}")
+        print("Identiques" if h1 == h2 else "Modifiés (empreintes différentes)")
+    else:
+        if len(v) != 1:
+            raise ValueError("Donnez l'empreinte SHA-256 à retrouver.")
+        mot = retrouver_mot_de_passe(v[0])
+        if mot is None:
+            print("Aucun mot de 4 lettres majuscules (AAAA à ZZZZ) n'a cette empreinte.")
+            return 1
+        print(f"Mot de passe : {mot}")
+    return 0
+
+
 def main(argv=None):
     args = construire_parser().parse_args(argv)
     try:
@@ -324,6 +552,10 @@ def main(argv=None):
             print(f(args.texte, args.cle))
         elif args.algo == "vigenere":
             return commande_vigenere(args)
+        elif args.algo == "rsa":
+            return commande_rsa(args)
+        elif args.algo == "sha256":
+            return commande_sha256(args)
         elif args.algo == "substitution":
             f = substitution_chiffrer if args.mode == "chiffrer" else substitution_dechiffrer
             print(f(args.texte, args.cle))
@@ -333,8 +565,15 @@ def main(argv=None):
     except ValueError as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 1
+    except OSError as e:
+        print(f"Erreur : impossible de lire le fichier ({e.strerror}) : {e.filename}", file=sys.stderr)
+        return 1
     return 0
 
 
 if __name__ == "__main__":
+    # Évite un plantage si la console ne sait pas afficher φ ou × (caractère remplacé par « ? »).
+    for flux in (sys.stdout, sys.stderr):
+        if hasattr(flux, "reconfigure"):
+            flux.reconfigure(errors="replace")
     sys.exit(main())

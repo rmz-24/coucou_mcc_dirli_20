@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="851" height="380" font-family="Consolas, Menlo, monospace" font-size="13">
+<rect width="851" height="380" rx="8" fill="#0d1117"/>
+<circle cx="18" cy="16" r="5" fill="#ff5f56"/><circle cx="34" cy="16" r="5" fill="#ffbd2e"/><circle cx="50" cy="16" r="5" fill="#27c93f"/>
+<text x="20" y="46" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 texte abc</text>
+<text x="20" y="64" fill="#e6edf3" xml:space="preserve">ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</text>
+<text x="20" y="82" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 texte &quot;&quot;</text>
+<text x="20" y="100" fill="#e6edf3" xml:space="preserve">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</text>
+<text x="20" y="118" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 texte BSD</text>
+<text x="20" y="136" fill="#e6edf3" xml:space="preserve">49d9777da612e1f4e9269fa9f93ea324a66f9dcc7722ad812de124ef3f266d93</text>
+<text x="20" y="154" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 fichier challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="172" fill="#e6edf3" xml:space="preserve">7ef6e4c72a8faca04cf86e239cf6536dd0a97750731f7d3c2ec31e21d219515e  challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="190" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 comparer challenges/tp3/flag_rsa.txt challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="208" fill="#e6edf3" xml:space="preserve">7ef6e4c72a8faca04cf86e239cf6536dd0a97750731f7d3c2ec31e21d219515e  challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="226" fill="#e6edf3" xml:space="preserve">7ef6e4c72a8faca04cf86e239cf6536dd0a97750731f7d3c2ec31e21d219515e  challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="244" fill="#e6edf3" xml:space="preserve">Identiques</text>
+<text x="20" y="262" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 comparer challenges/tp3/flag_rsa.txt challenges/tp3/casse_rsa.txt</text>
+<text x="20" y="280" fill="#e6edf3" xml:space="preserve">7ef6e4c72a8faca04cf86e239cf6536dd0a97750731f7d3c2ec31e21d219515e  challenges/tp3/flag_rsa.txt</text>
+<text x="20" y="298" fill="#e6edf3" xml:space="preserve">3e7332b6fcfcead4995ac6e90dae81ceaf14dfdbe3ea02102ce1a19d1b71a2c8  challenges/tp3/casse_rsa.txt</text>
+<text x="20" y="316" fill="#e6edf3" xml:space="preserve">Modifiés (empreintes différentes)</text>
+<text x="20" y="334" fill="#7ee787" xml:space="preserve">$ python cryptobox.py sha256 motdepasse 57f9a6963541aded2dd0302e293cc9b24c6943ee2bca1800b8496049ab4d4933</text>
+<text x="20" y="352" fill="#e6edf3" xml:space="preserve">Mot de passe : PMIX</text>
+</svg>

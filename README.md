@@ -1,12 +1,14 @@
 # CryptoBox
 
-Classical cipher toolbox written in pure Python 3. It uses no cryptography library: every
-algorithm is coded by hand in `cryptobox.py`.
+Cipher toolbox written in pure Python 3. It uses no cryptography library: every
+algorithm is coded by hand in `cryptobox.py`. The only exception is SHA-256 (TP 3, part B),
+which uses the standard library module `hashlib`, as the subject asks.
 
 | Session | Feature |
 |---------|---------|
 | TP 1 | César (encrypt, decrypt, brute force), substitution, columnar transposition |
 | TP 2 | Vigenère (encrypt, decrypt) and an automatic Vigenère breaker |
+| TP 3 | Toy RSA (keys, encrypt, decrypt, breaker) and SHA-256 fingerprints (text, file, compare, password search) |
 
 ## Requirements and installation
 
@@ -66,6 +68,36 @@ python cryptobox.py vigenere casser -f challenges/tp2/bonus.txt
 
 # Print only the key
 python cryptobox.py vigenere casser -f challenges/tp2/bonus.txt -q
+```
+
+### Toy RSA (TP 3, part A)
+
+```bash
+# Build the keys from p, q and e: prints n, φ, d
+python cryptobox.py rsa cles -p 5 -q 11 -e 3                 # n = 55, φ = 40, d = 27
+
+# Encrypt a number or a word (one number per letter, A = 0 ... Z = 25) with the public key (n, e)
+python cryptobox.py rsa chiffrer 9 -n 55 -e 3                # 14
+python cryptobox.py rsa chiffrer BSD -n 55 -e 3              # 1 2 27
+
+# Decrypt with the private key (n, d): prints the numbers and the word
+python cryptobox.py rsa dechiffrer "1 2 27" -n 55 -d 27      # BSD
+
+# p, q, e can replace n / d in chiffrer and dechiffrer: the keys are built first
+python cryptobox.py rsa chiffrer 65 -p 61 -q 53 -e 17        # 2790
+
+# Break RSA from the public key only: finds p and q, then φ and d, then decrypts
+python cryptobox.py rsa casser "9208 5233 8084 1542 8292 4470 4122 8292" -n 12877 -e 17
+```
+
+### SHA-256 fingerprints (TP 3, part B)
+
+```bash
+python cryptobox.py sha256 texte abc                         # ba7816bf...f20015ad
+python cryptobox.py sha256 texte ""                          # e3b0c442...7852b855 (empty text)
+python cryptobox.py sha256 fichier report.pdf                # fingerprint of a file
+python cryptobox.py sha256 comparer report.pdf copy.pdf      # Identiques / Modifiés
+python cryptobox.py sha256 motdepasse <fingerprint>          # tries AAAA ... ZZZZ
 ```
 
 ## How the algorithms work
@@ -145,6 +177,49 @@ decrypts the text, and measures how French the result looks:
   IC looks French although the text is not readable. The French score of the decrypted text does
   not have this problem.
 
+### Toy RSA (TP 3, part A)
+
+Everything is coded by hand, without `pow(m, e, n)` and without any RSA library, exactly as the
+subject describes. The functions are in the "RSA jouet" section of `cryptobox.py`.
+
+- **Keys** (`generer_cles(p, q, e)`): `n = p × q`, `φ = (p − 1) × (q − 1)`, then `d`. The function
+  refuses `n ≤ 25`, because every letter (0 to 25) must be smaller than `n`.
+- **Check e** (`e_valide(e, φ)`): a loop tries every `k` from 2 to `e`. If one `k` divides both `e`
+  and `φ`, `e` is refused (it has a common divisor with `φ`, so no `d` exists).
+- **Find d** (`trouver_d(e, φ)`): try `d = 1, 2, 3...` until `(e × d) mod φ = 1`.
+- **Modular power** (`puissance_mod(m, e, n)`): `r = 1`, then repeat `e` times `r = (r × m) mod n`.
+  Taking `mod n` at every step keeps the numbers small (always below `n × m`).
+- **Encrypt / decrypt**: `c = puissance_mod(m, e, n)` and `m = puissance_mod(c, d, n)`.
+- **Words** (`rsa_chiffrer_mot`, `rsa_dechiffrer_mot`): the word goes through `normaliser`, each
+  letter becomes its rank (`A = 0 ... Z = 25`) and is encrypted alone, so an 8-letter word gives
+  8 numbers. On decryption, each number gives back a rank, which becomes a letter again. A result
+  above 25 means the key is wrong, and the program says so.
+
+Why it works: `e × d = 1 + k × φ`, so `(m^e)^d = m × (m^φ)^k`, and Euler's theorem gives
+`m^φ mod n = 1`. Decrypting therefore gives back `m`.
+
+**Breaking RSA** (`factoriser(n)`, `rsa_casser(n, e)`): with only the public key `(n, e)`, the
+program tries the divisors `k = 2, 3, 4...` of `n`. The first one that divides `n` is `p`, and
+`q = n / p`. Trying up to `k × k ≤ n` is enough, because the smaller factor is at most `√n`.
+It then computes `φ` and `d` like above and decrypts with the private key. This only works
+because `n` is tiny: a real RSA `n` has more than 600 digits and cannot be factored this way.
+
+### SHA-256 fingerprints (TP 3, part B)
+
+These functions use `hashlib`, from the Python standard library:
+
+- `sha256_texte(texte)`: the text is encoded in UTF-8, then `hashlib.sha256(...).hexdigest()`
+  gives the fingerprint as 64 hexadecimal characters.
+- `sha256_fichier(chemin)`: the file is opened in binary mode and read in 64 KiB blocks, each
+  block is added with `update()`. The whole file is never loaded in memory, so large files work.
+- `comparer_fichiers(f1, f2)`: compares the two fingerprints. Same fingerprint: the files are
+  identical. Different fingerprint: the file was modified. Changing even one byte changes the
+  whole fingerprint.
+- `retrouver_mot_de_passe(empreinte)` (bonus): a fingerprint cannot be reversed, but there are
+  only 26⁴ = 456 976 passwords of 4 capital letters. `itertools.product` generates `AAAA`,
+  `AAAB` ... `ZZZZ` in order; the program computes the fingerprint of each one and stops when it
+  matches. It takes less than a second.
+
 ## Screenshots
 
 Vigenère with the TP examples and the short flag message:
@@ -159,6 +234,18 @@ Breaker with an unknown key length (bonus):
 
 ![Breaker, unknown key length](docs/bonus.svg)
 
+Toy RSA with the TP examples:
+
+![RSA examples](docs/rsa_exemples.svg)
+
+The two RSA flags (private key given, then public key only):
+
+![RSA flags](docs/rsa_flags.svg)
+
+SHA-256: TP examples, file fingerprint, file comparison and password search (bonus):
+
+![SHA-256](docs/sha256.svg)
+
 Unit tests:
 
 ![Tests](docs/tests.svg)
@@ -171,7 +258,9 @@ python -m unittest -v
 
 `test_cryptobox.py` covers the examples of both subjects, encrypt/decrypt round trips, `X`
 padding, repeated keyword letters, accents, invalid keys, the breaker on a 500-word French text
-encrypted with several keys (lengths 3 to 10), length detection, and the three TP 2 challenges.
+encrypted with several keys (lengths 3 to 10), length detection, the three TP 2 challenges, all
+the TP 3 RSA and SHA-256 examples, invalid `e` and too small `n`, file comparison, and the three
+TP 3 challenges.
 
 ## Project structure
 
@@ -179,9 +268,11 @@ encrypted with several keys (lengths 3 to 10), length detection, and the three T
 cryptobox.py          all the algorithms and the command-line interface
 test_cryptobox.py     unit tests
 challenges/tp2/       TP 2 ciphertexts (flag message, breaker text, bonus text)
+challenges/tp3/       TP 3 data (RSA private key + message, public key + message, password fingerprint)
 docs/                 screenshots used in this README
 instructions_tp1.md   TP 1 subject
 instructions_tp2.md   TP 2 subject
+instructions_tp3.md   TP 3 subject
 ```
 
 ## Challenge results (group 48)
@@ -214,3 +305,14 @@ through the substitution). Flag: `BSD{LUCIOLES}`.
 The breaker text decrypts to a French text about the sea (`LA MER CHANGE DE COULEUR SELON
 L'HEURE...`), and the bonus text to one about a grandmother's garden (`LE JARDIN DE MA
 GRAND-MERE ETAIT UN MONDE A PART...`).
+
+### TP 3: toy RSA and SHA-256
+
+| Question | Command | Result |
+|----------|---------|--------|
+| RSA flag (private key `n = 5371`, `d = 2487`) | `python cryptobox.py rsa dechiffrer "793 4328 2306 3760 2907 824 4477 3050" -n 5371 -d 2487` | `BSD{DESTQZCK}` |
+| Broken RSA flag (public key `n = 12877`, `e = 17`) | `python cryptobox.py rsa casser "9208 5233 8084 1542 8292 4470 4122 8292" -n 12877 -e 17` | `BSD{TNQMFKPF}` |
+| Bonus (SHA-256 of a 4-letter password) | `python cryptobox.py sha256 motdepasse 57f9a6963541aded2dd0302e293cc9b24c6943ee2bca1800b8496049ab4d4933` | `BSD{PMIX}` |
+
+Breaking the public key: `12877 = 79 × 163`, so `φ = 78 × 162 = 12636` and
+`d = 7433` (`17 × 7433 mod 12636 = 1`).
