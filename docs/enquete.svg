@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="442" height="272" font-family="Consolas, Menlo, monospace" font-size="13">
+<rect width="442" height="272" rx="8" fill="#0d1117"/>
+<circle cx="18" cy="16" r="5" fill="#ff5f56"/><circle cx="34" cy="16" r="5" fill="#ffbd2e"/><circle cx="50" cy="16" r="5" fill="#27c93f"/>
+<text x="20" y="46" fill="#7ee787" xml:space="preserve">$ python enquete.py challenges/tp4/trace.png empreintes</text>
+<text x="20" y="64" fill="#e6edf3" xml:space="preserve">Rang  Clé          Score   Angle</text>
+<text x="20" y="82" fill="#e6edf3" xml:space="preserve">   1  ROMARIN      0.6981   -30°  &lt;== dépasse le seuil</text>
+<text x="20" y="100" fill="#e6edf3" xml:space="preserve">   2  MELEZE       0.4791   -42°</text>
+<text x="20" y="118" fill="#e6edf3" xml:space="preserve">   3  GINGEMBRE    0.4507   -30°</text>
+<text x="20" y="136" fill="#e6edf3" xml:space="preserve">   4  TULIPE       0.4473   -33°</text>
+<text x="20" y="154" fill="#e6edf3" xml:space="preserve">   5  BAMBOU       0.4243   -30°</text>
+<text x="20" y="172" fill="#e6edf3" xml:space="preserve">   6  TILLEUL      0.4051   -42°</text>
+<text x="20" y="190" fill="#e6edf3" xml:space="preserve">   7  CYPRES       0.4043   -51°</text>
+<text x="20" y="208" fill="#e6edf3" xml:space="preserve">  ... (42 more suspects)</text>
+<text x="20" y="226" fill="#e6edf3" xml:space="preserve"></text>
+<text x="20" y="244" fill="#e6edf3" xml:space="preserve">Coupable : ROMARIN</text>
+</svg>

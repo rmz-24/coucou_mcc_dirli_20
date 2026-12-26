@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+testing.py
+# TP 4 : fichier de police confidentiel, à ne pas publier
+empreintes/
+empreintes_TP4_equipes.zip

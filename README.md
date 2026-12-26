@@ -4,15 +4,20 @@ Cipher toolbox written in pure Python 3. It uses no cryptography library: every
 algorithm is coded by hand in `cryptobox.py`. The only exception is SHA-256 (TP 3, part B),
 which uses the standard library module `hashlib`, as the subject asks.
 
+TP 4 adds a separate program, `enquete.py`, which compares fingerprint images with OpenCV and
+reuses the Vigenère module.
+
 | Session | Feature |
 |---------|---------|
 | TP 1 | César (encrypt, decrypt, brute force), substitution, columnar transposition |
 | TP 2 | Vigenère (encrypt, decrypt) and an automatic Vigenère breaker |
 | TP 3 | Toy RSA (keys, encrypt, decrypt, breaker) and SHA-256 fingerprints (text, file, compare, password search) |
+| TP 4 | Fingerprint investigation: score a trace against every suspect, then decrypt with the culprit's key |
 
 ## Requirements and installation
 
-- Python 3.8 or newer. Nothing to install (standard library only).
+- Python 3.8 or newer. `cryptobox.py` needs nothing else (standard library only).
+- `enquete.py` (TP 4) needs OpenCV: `pip install opencv-python`.
 
 ```bash
 git clone https://github.com/rmz-24/coucou_mcc_dirli_20.git
@@ -99,6 +104,26 @@ python cryptobox.py sha256 fichier report.pdf                # fingerprint of a 
 python cryptobox.py sha256 comparer report.pdf copy.pdf      # Identiques / Modifiés
 python cryptobox.py sha256 motdepasse <fingerprint>          # tries AAAA ... ZZZZ
 ```
+
+### Fingerprint investigation (TP 4)
+
+The police file is confidential, so it is not in this repository. Download
+`empreintes_TP4_equipes.zip` from the course platform and extract it into `empreintes/`
+(one image per suspect, named after the suspect's key: `TILLEUL.png`).
+
+```bash
+# Rank all the suspects
+python enquete.py challenges/tp4/trace.png empreintes
+
+# Also decrypt the stolen message with the culprit's key
+python enquete.py challenges/tp4/trace.png empreintes -m challenges/tp4/message.txt
+
+# Also save the culprit's fingerprint with the position of the trace
+python enquete.py challenges/tp4/trace.png empreintes -a docs/empreinte_annotee.png
+```
+
+`-s` changes the threshold (0.60 by default). If no score is above it, the program prints
+`INCONNU` and decrypts nothing.
 
 ## How the algorithms work
 
@@ -220,6 +245,25 @@ These functions use `hashlib`, from the Python standard library:
   `AAAB` ... `ZZZZ` in order; the program computes the fingerprint of each one and stops when it
   matches. It takes less than a second.
 
+### Fingerprint investigation (TP 4)
+
+- **Score** (`localiser`, `score`): the program given in the subject. Both images are reduced by
+  half. The trace is rotated from -60° to +60° in steps of 3°. For each angle, its central part
+  (half the width, half the height) slides over the fingerprint, and
+  `cv2.matchTemplate(..., TM_CCOEFF_NORMED)` measures the correlation at every position: 1 means
+  identical, 0 means unrelated. The score is the best value over all angles and positions. Only
+  the centre is used, because the grey background of the USB stick would distort the score.
+- **Position**: `localiser` also keeps the angle and the position of the best match. The score is
+  unchanged, and a test checks it against the subject's own code.
+- **Ranking** (`charger_suspects`, `classer`): every PNG of the folder is loaded in greyscale, the
+  "Team XX" label under the fingerprint is cut off, and suspects are sorted by score.
+- **Decision** (`trouver_coupable`): the first suspect is the culprit only if the score is strictly
+  above the threshold. Otherwise the function returns `None` (false finger).
+- **Decryption**: the culprit's file name is the key, passed to `vigenere_dechiffrer` (TP 2). Line
+  breaks and punctuation do not advance the key.
+- **Annotation** (`contour_trace`, `annoter`): the corners of the trace go through the same rotation
+  as the trace, are moved to the matched position, then multiplied by 2 to undo the reduction.
+
 ## Screenshots
 
 Vigenère with the TP examples and the short flag message:
@@ -246,6 +290,10 @@ SHA-256: TP examples, file fingerprint, file comparison and password search (bon
 
 ![SHA-256](docs/sha256.svg)
 
+Fingerprint investigation (ranking shortened, decrypted message left out on purpose):
+
+![Investigation](docs/enquete.svg)
+
 Unit tests:
 
 ![Tests](docs/tests.svg)
@@ -262,13 +310,20 @@ encrypted with several keys (lengths 3 to 10), length detection, the three TP 2 
 the TP 3 RSA and SHA-256 examples, invalid `e` and too small `n`, file comparison, and the three
 TP 3 challenges.
 
+`test_enquete.py` covers TP 4 with generated textures: the right suspect, angle and position are
+found, an unknown finger is rejected, and unreadable files are reported. The tests on the real
+suspects are skipped when the `empreintes/` folder is absent.
+
 ## Project structure
 
 ```
 cryptobox.py          all the algorithms and the command-line interface
-test_cryptobox.py     unit tests
+enquete.py            TP 4 program: fingerprint comparison, decryption, annotation
+test_cryptobox.py     unit tests of cryptobox.py
+test_enquete.py       unit tests of enquete.py
 challenges/tp2/       TP 2 ciphertexts (flag message, breaker text, bonus text)
 challenges/tp3/       TP 3 data (RSA private key + message, public key + message, password fingerprint)
+challenges/tp4/       TP 4 data (trace, stolen message)
 docs/                 screenshots used in this README
 instructions_tp1.md   TP 1 subject
 instructions_tp2.md   TP 2 subject
@@ -316,3 +371,101 @@ GRAND-MERE ETAIT UN MONDE A PART...`).
 
 Breaking the public key: `12877 = 79 × 163`, so `φ = 78 × 162 = 12636` and
 `d = 7433` (`17 × 7433 mod 12636 = 1`).
+
+### TP 4: the investigation (team 48)
+
+**Culprit: team 17, key `ROMARIN`, score 0.6981.** This is the only score above the threshold of
+**0.60**. Decrypting the stolen message with this key gives a readable French sentence ending
+with "LE CODE EST ...", which confirms the result. The code itself is not written here: run the
+command with `-m` to get it.
+
+#### All the scores
+
+Threshold: **0.60**, the value given in the subject. It falls in the empty gap between the culprit
+(0.70) and the second suspect (0.48), so the decision does not depend on its exact value.
+"Angle" is the rotation applied to the trace for its best match.
+
+| Rank | Team | Key | Score | Angle | Above 0.60 |
+|---:|---:|---|---:|---:|---|
+| 1 | 17 | ROMARIN | 0.6981 | -30° | **yes** |
+| 2 | 45 | MELEZE | 0.4791 | -42° | no |
+| 3 | 13 | GINGEMBRE | 0.4507 | -30° | no |
+| 4 | 33 | TULIPE | 0.4473 | -33° | no |
+| 5 | 28 | BAMBOU | 0.4243 | -30° | no |
+| 6 | 48 | TILLEUL | 0.4051 | -42° | no |
+| 7 | 41 | CYPRES | 0.4043 | -51° | no |
+| 8 | 40 | PEUPLIER | 0.4028 | -30° | no |
+| 9 | 39 | BOULEAU | 0.3874 | -24° | no |
+| 10 | 47 | HETRE | 0.3812 | -57° | no |
+| 11 | 32 | PIVOINE | 0.3798 | -27° | no |
+| 12 | 18 | BASILIC | 0.3663 | -30° | no |
+| 13 | 42 | SEQUOIA | 0.3652 | -60° | no |
+| 14 | 34 | GLYCINE | 0.3632 | -60° | no |
+| 15 | 23 | CERISIER | 0.3590 | -21° | no |
+| 16 | 25 | FRAMBOISE | 0.3588 | -45° | no |
+| 17 | 29 | LILAS | 0.3509 | -45° | no |
+| 18 | 31 | MIMOSA | 0.3498 | -36° | no |
+| 19 | 51 | CUMIN | 0.3439 | -60° | no |
+| 20 | 50 | CORIANDRE | 0.3433 | -42° | no |
+| 21 | 20 | POIVRIER | 0.3376 | -45° | no |
+| 22 | 49 | PIMENT | 0.3213 | -27° | no |
+| 23 | 2 | SAFRAN | 0.3120 | -57° | no |
+| 24 | 24 | NOYER | 0.3112 | -54° | no |
+| 25 | 30 | JASMIN | 0.3057 | -48° | no |
+| 26 | 1 | CITRON | 0.2900 | -6° | no |
+| 27 | 14 | VANILLE | 0.2855 | -27° | no |
+| 28 | 35 | ORCHIDEE | 0.2854 | -24° | no |
+| 29 | 21 | AMANDE | 0.2848 | -60° | no |
+| 30 | 15 | MUSCADE | 0.2738 | -21° | no |
+| 31 | 11 | FIGUIER | 0.2724 | -51° | no |
+| 32 | 38 | ERABLE | 0.2722 | -60° | no |
+| 33 | 3 | TAMARIN | 0.2690 | -45° | no |
+| 34 | 26 | MYRTILLE | 0.2667 | -60° | no |
+| 35 | 46 | FUSAIN | 0.2653 | -27° | no |
+| 36 | 19 | ORANGER | 0.2622 | -42° | no |
+| 37 | 52 | ANIS | 0.2619 | -54° | no |
+| 38 | 10 | LAVANDE | 0.2559 | -15° | no |
+| 39 | 43 | ACACIA | 0.2471 | -39° | no |
+| 40 | 22 | PECHER | 0.2464 | -30° | no |
+| 41 | 4 | OLIVIER | 0.2417 | -60° | no |
+| 42 | 8 | PLATANE | 0.2360 | -42° | no |
+| 43 | 27 | COTON | 0.2354 | -18° | no |
+| 44 | 9 | CANNELLE | 0.2285 | 60° | no |
+| 45 | 36 | SAPIN | 0.2227 | -42° | no |
+| 46 | 37 | CHENE | 0.2223 | -60° | no |
+| 47 | 5 | MENTHE | 0.2202 | -36° | no |
+| 48 | 44 | EBENE | 0.2200 | -60° | no |
+| 49 | 7 | NOISETTE | 0.2110 | -60° | no |
+
+#### The trap: a false twin
+
+Our trap is the **false twin**, not the false finger: one score is above 0.60, so the trace does
+belong to someone in the class.
+
+The closest look-alike by score is **team 45 (`MELEZE`)**, second with 0.4791. It was in our own
+notebook, so it was the best suspect until we had the other teams' fingerprints. To the eye it is
+convincing: like `ROMARIN`, it is a loop with its core near the centre and its delta (the small
+triangle where ridges meet) at the lower left, and the ridges above the core curve the same way.
+Team 13 (`GINGEMBRE`, 0.4507) has the same general shape too. The subject does not name the twin:
+we identify it from the scores and from this visual comparison.
+
+What gives the twin away:
+
+- **The score is too low.** 0.48 is under the threshold and 0.22 below the culprit. The general flow of
+  the ridges is enough to reach 0.4 to 0.5, but not 0.60.
+- **The details do not match.** With `ROMARIN`, the ridge endings and forks visible in the trace fall
+  on the same endings and forks in the fingerprint. With `MELEZE`, only the direction and spacing
+  of the ridges agree.
+
+The lesson: never accuse the best score of an incomplete list. With our notebook alone, `MELEZE`
+came first, and only the threshold showed that the culprit was still missing.
+
+#### Bonus: where the trace was taken
+
+![Culprit's fingerprint with the position of the trace](docs/empreinte_annotee.png)
+
+Fingerprint of team 17. **Red**: the central part of the trace, the one compared by the score.
+**Blue**: the outline of the whole trace image, tilted because the finger was rotated by about 30°
+on the USB stick. The trace comes from the top of the finger, above the core of the loop, slightly
+to the right. The blue outline goes past the finger because the trace image also contains the
+grey background of the stick.
